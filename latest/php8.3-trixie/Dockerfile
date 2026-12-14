@@ -6,14 +6,6 @@
 
 FROM php:8.3-zts-trixie
 
-RUN set -eux; \
-	apt-get update; \
-	apt-get install -y --no-install-recommends \
-# for "/etc/mime.types" (static files get their "Content-Type" from it)
-		mailcap \
-	; \
-	apt-get dist-clean
-
 # https://frankenphp.dev
 ENV FRANKENPHP_VERSION 1.13.5
 ENV FRANKENPHP_COMMIT a3663e9e2cc4c258018a28ee068e50cc12f3ed2d
@@ -32,6 +24,8 @@ RUN --mount=type=bind,from=golang:1.27-trixie,source=/usr/local/go,target=/usr/l
 		git \
 		libbrotli-dev \
 		libcap2-bin \
+# for "/etc/mime.types" (static files get their "Content-Type" from it)
+		media-types \
 	; \
 	\
 	git clone --depth 1 --branch "release/$WATCHER_VERSION" https://github.com/e-dant/watcher.git /usr/src/watcher; \
@@ -87,7 +81,7 @@ RUN --mount=type=bind,from=golang:1.27-trixie,source=/usr/local/go,target=/usr/l
 	\
 # reset apt-mark's "manual" list so that "purge --auto-remove" will remove all build dependencies
 	apt-mark auto '.*' > /dev/null; \
-	[ -z "$savedAptMark" ] || apt-mark manual $savedAptMark; \
+	apt-mark manual media-types $savedAptMark; \
 	find /usr/local -type f -executable -exec ldd '{}' ';' \
 		| awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\n", so }' \
 		| sort -u \

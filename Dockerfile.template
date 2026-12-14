@@ -7,20 +7,6 @@
 -}}
 FROM {{ variant | .from }}
 
-{{ if is_alpine then ( -}}
-RUN apk add --no-cache \
-# for "/etc/mime.types" (static files get their "Content-Type" from it)
-		mailcap
-{{ ) else ( -}}
-RUN set -eux; \
-	apt-get update; \
-	apt-get install -y --no-install-recommends \
-# for "/etc/mime.types" (static files get their "Content-Type" from it)
-		mailcap \
-	; \
-	apt-get dist-clean
-{{ ) end -}}
-
 # https://frankenphp.dev
 ENV FRANKENPHP_VERSION {{ .version }}
 ENV FRANKENPHP_COMMIT {{ .commit }}
@@ -53,6 +39,8 @@ RUN --mount=type=bind,from={{ variant | .golang }},source=/usr/local/go,target=/
 		git \
 		libbrotli-dev \
 		libcap2-bin \
+# for "/etc/mime.types" (static files get their "Content-Type" from it)
+		media-types \
 	; \
 {{ ) end -}}
 	\
@@ -122,13 +110,14 @@ RUN --mount=type=bind,from={{ variant | .golang }},source=/usr/local/go,target=/
 			| sort -u \
 			| awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
 	)"; \
-	apk add --no-cache $runDeps; \
+# mailcap provides "/etc/mime.types" for static files
+	apk add --no-cache mailcap $runDeps; \
 	\
 	apk del --no-network .build-deps; \
 {{ ) else ( -}}
 # reset apt-mark's "manual" list so that "purge --auto-remove" will remove all build dependencies
 	apt-mark auto '.*' > /dev/null; \
-	[ -z "$savedAptMark" ] || apt-mark manual $savedAptMark; \
+	apt-mark manual media-types $savedAptMark; \
 	find /usr/local -type f -executable -exec ldd '{}' ';' \
 		| awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\n", so }' \
 		| sort -u \

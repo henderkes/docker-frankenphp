@@ -6,10 +6,6 @@
 
 FROM php:8.3-zts-alpine3.24
 
-RUN apk add --no-cache \
-# for "/etc/mime.types" (static files get their "Content-Type" from it)
-		mailcap
-
 # https://frankenphp.dev
 ENV FRANKENPHP_VERSION 1.13.5
 ENV FRANKENPHP_COMMIT a3663e9e2cc4c258018a28ee068e50cc12f3ed2d
@@ -94,7 +90,8 @@ RUN --mount=type=bind,from=golang:1.27-alpine3.24,source=/usr/local/go,target=/u
 			| sort -u \
 			| awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
 	)"; \
-	apk add --no-cache $runDeps; \
+# mailcap provides "/etc/mime.types" for static files
+	apk add --no-cache mailcap $runDeps; \
 	\
 	apk del --no-network .build-deps; \
 	\
