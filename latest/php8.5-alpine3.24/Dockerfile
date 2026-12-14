@@ -74,8 +74,9 @@ RUN --mount=type=bind,from=golang:1.27-alpine3.24,source=/usr/local/go,target=/u
 	\
 	cd /; \
 	rm -rf /usr/src/frankenphp /tmp/go /tmp/go-build; \
-# the watcher's CLI, headers, static library, and "pkg-config" files are only here because we built it (FrankenPHP only needs the versioned shared library at runtime)
+# FrankenPHP only needs the versioned watcher shared library at runtime
 	rm -rf \
+		/usr/local/bin/tw \
 		/usr/local/bin/wtr.watcher \
 		/usr/local/include/wtr \
 		/usr/local/lib/libwatcher-c.a \
@@ -83,9 +84,8 @@ RUN --mount=type=bind,from=golang:1.27-alpine3.24,source=/usr/local/go,target=/u
 		/usr/local/lib/pkgconfig/watcher*.pc \
 	; \
 	\
-# only scan what we ship ("/usr/local" also contains the mounted Go toolchain, whose test data has ELF files for all kinds of other platforms)
 	runDeps="$( \
-		scanelf --needed --nobanner --format '%n#p' --recursive /usr/local/bin /usr/local/lib \
+		scanelf --needed --nobanner --format '%n#p' /usr/local/bin/frankenphp /usr/local/bin/php /usr/local/lib/libwatcher-c.so.* \
 			| tr ',' '\n' \
 			| sort -u \
 			| awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \

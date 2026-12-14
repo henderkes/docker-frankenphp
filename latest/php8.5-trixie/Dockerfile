@@ -70,8 +70,9 @@ RUN --mount=type=bind,from=golang:1.27-trixie,source=/usr/local/go,target=/usr/l
 	\
 	cd /; \
 	rm -rf /usr/src/frankenphp /tmp/go /tmp/go-build; \
-# the watcher's CLI, headers, static library, and "pkg-config" files are only here because we built it (FrankenPHP only needs the versioned shared library at runtime)
+# FrankenPHP only needs the versioned watcher shared library at runtime
 	rm -rf \
+		/usr/local/bin/tw \
 		/usr/local/bin/wtr.watcher \
 		/usr/local/include/wtr \
 		/usr/local/lib/libwatcher-c.a \
@@ -82,7 +83,7 @@ RUN --mount=type=bind,from=golang:1.27-trixie,source=/usr/local/go,target=/usr/l
 # reset apt-mark's "manual" list so that "purge --auto-remove" will remove all build dependencies
 	apt-mark auto '.*' > /dev/null; \
 	apt-mark manual media-types $savedAptMark; \
-	find /usr/local -type f -executable -exec ldd '{}' ';' \
+	ldd /usr/local/bin/frankenphp /usr/local/bin/php \
 		| awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\n", so }' \
 		| sort -u \
 		| xargs -rt dpkg-query --search \
