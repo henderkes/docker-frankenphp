@@ -22,21 +22,16 @@ RUN --mount=type=bind,from=golang:1.27-alpine3.24,source=/usr/local/go,target=/u
 	set -eux; \
 	\
 	apk add --no-cache --virtual .build-deps \
-		$PHPIZE_DEPS \
-		argon2-dev \
 		brotli-dev \
 		cmake \
-		curl-dev \
+		g++ \
+# libwatcher is written in C++17
 		git \
-		gnu-libiconv-dev \
+		libc-dev \
 		libcap \
-		libsodium-dev \
-		libxml2-dev \
 		linux-headers \
-		oniguruma-dev \
-		openssl-dev \
-		readline-dev \
-		sqlite-dev \
+		make \
+		pkgconf \
 	; \
 	\
 	git clone --depth 1 --branch "release/$WATCHER_VERSION" https://github.com/e-dant/watcher.git /usr/src/watcher; \
@@ -54,9 +49,9 @@ RUN --mount=type=bind,from=golang:1.27-alpine3.24,source=/usr/local/go,target=/u
 # https://frankenphp.dev/docs/compile/#using-xcaddy
 	ldflags="$ldflags -extldflags '-Wl,-z,stack-size=0x80000'"; \
 	export \
-		CGO_CFLAGS="-DFRANKENPHP_VERSION=$FRANKENPHP_VERSION $PHP_CFLAGS" \
+		CGO_CFLAGS="-DFRANKENPHP_VERSION=$FRANKENPHP_VERSION $PHP_CFLAGS $(php-config --includes)" \
 		CGO_CPPFLAGS="$PHP_CPPFLAGS" \
-		CGO_LDFLAGS="-L/usr/local/lib -lssl -lcrypto -lreadline -largon2 -lcurl -lonig -lz $PHP_LDFLAGS" \
+		CGO_LDFLAGS="-L/usr/local/lib $PHP_LDFLAGS" \
 		GOBIN=/usr/local/bin \
 		GOCACHE=/tmp/go-build \
 		GOPATH=/tmp/go \
@@ -64,7 +59,8 @@ RUN --mount=type=bind,from=golang:1.27-alpine3.24,source=/usr/local/go,target=/u
 		GOTOOLCHAIN=local \
 		PATH="/usr/local/go/bin:$PATH" \
 	; \
-	../../go.sh install -ldflags "$ldflags" -buildvcs=true; \
+# cgo.go links shared libphp (-lphp), we don't need "php-config --libs"
+	PHP_CONFIG=true ../../go.sh install -ldflags "$ldflags" -buildvcs=true; \
 # binding to ports 80 and 443 shouldn't require running as root
 # "+p" instead of "+ep" because Caddy (2.11.8+) raises the capability itself when it needs it, so this keeps working with "--cap-drop ALL" and friends
 # https://github.com/caddyserver/caddy-docker/commit/8338ec8d1aece9a6ccfa68649adf6935166d6acf
